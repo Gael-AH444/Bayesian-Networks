@@ -1,6 +1,6 @@
-# Redes Bayesianas: Red de la Alarma
+# Bayesian Networks: The Alarm Network
 
-Proyecto del **Diplomado en Inteligencia Artificial**. Implementa la red bayesiana clásica de la alarma con [pgmpy](https://pgmpy.org/) y una interfaz web en Flask para calcular probabilidades con `VariableElimination`.
+Project for the **Diplomado en Inteligencia Artificial** (Artificial Intelligence Diploma). It implements the classic alarm Bayesian network with [pgmpy](https://pgmpy.org/) and a Flask web interface that computes probabilities with `VariableElimination`.
 
 ```
   Robo      Terremoto
@@ -10,19 +10,21 @@ Proyecto del **Diplomado en Inteligencia Artificial**. Implementa la red bayesia
   Juan     Maria
 ```
 
-## Estructura
+The node and state names are in Spanish: *Robo* = Burglary, *Terremoto* = Earthquake, *Alarma* = Alarm, *Juan* and *María* = the neighbors who may call, *Si* / *No* = Yes / No.
+
+## Project structure
 
 ```
 BayesianNetwork_Course/
-├── bayesianNetwork_alarm.py   # Red bayesiana y consultas de ejemplo en consola
-├── app.py                     # Red + servidor Flask + motor de inferencia (API JSON)
-├── index.html                 # Interfaz gráfica (HTML, CSS y JavaScript)
-├── alarm_diagram.png          # Diagrama de la red
-└── alarm-relation.png         # Tabla de probabilidades de la alarma
-requirements.txt               # Dependencias de Python
+├── bayesianNetwork_alarm.py   # Bayesian network and example queries in the console
+├── app.py                     # Network + Flask server + inference engine (JSON API)
+├── index.html                 # Web interface (HTML, CSS and JavaScript)
+├── alarm_diagram.png          # Network diagram
+└── alarm-relation.png         # Alarm probability table
+requirements.txt               # Python dependencies
 ```
 
-## Instalación
+## Installation
 
 ```bash
 git clone https://github.com/Gael-AH444/Bayesian-Networks.git
@@ -30,54 +32,54 @@ cd Bayesian-Networks
 python -m venv .venv
 ```
 
-Activa el entorno virtual:
+Activate the virtual environment:
 
 - Windows (PowerShell): `.venv\Scripts\Activate.ps1`
 - macOS / Linux: `source .venv/bin/activate`
 
-Instala las dependencias:
+Install the dependencies:
 
 ```bash
 pip install -r requirements.txt
 ```
 
-## Uso
+## Usage
 
-### Consultas en consola
+### Console queries
 
 ```bash
 cd BayesianNetwork_Course
 python bayesianNetwork_alarm.py
 ```
 
-### Aplicación web
+### Web application
 
 ```bash
 cd BayesianNetwork_Course
 python app.py
 ```
 
-Abre **http://127.0.0.1:5000** en el navegador. La terminal debe permanecer abierta mientras usas la aplicación.
+Open **http://127.0.0.1:5000** in your browser. Keep the terminal open while you use the application.
 
-En la interfaz puedes:
+The interface is in Spanish. In it you can:
 
-- Ver la estructura de la red, con flechas dirigidas.
-- Seleccionar evidencias en cualquier nodo y pulsar **Calcular probabilidades**.
-- Pulsar **Limpiar evidencias** para volver a las probabilidades iniciales.
-- Consultar la tabla general con cada estado, su probabilidad y si es *Evidencia conocida* o *Inferencia*.
+- See the network structure, with directed arrows.
+- Choose evidence for any node and click **Calcular probabilidades** (Calculate probabilities).
+- Click **Limpiar evidencias** (Clear evidence) to return to the initial probabilities.
+- Check the summary table with each state, its probability, and whether it is *Evidencia conocida* (known evidence) or *Inferencia* (inference).
 
-## Ejemplos de inferencia
+## Inference examples
 
-| Evidencias | Resultado |
+| Evidence | Result |
 |---|---|
-| Ninguna | P(Alarma = Si) = 0.2516 % |
+| None | P(Alarma = Si) = 0.2516 % |
 | Juan = Si, María = Si | P(Robo = Si) = 28.4172 % |
 | Juan = Si, María = Si, Terremoto = Si | P(Robo = Si) = 0.3262 % (*explaining away*) |
 
 ## API
 
-| Método | Ruta | Descripción |
+| Method | Route | Description |
 |---|---|---|
-| GET | `/` | Interfaz gráfica |
-| GET | `/api/red` | Nodos, estados, relaciones y niveles de la red |
-| POST | `/api/inferencia` | Recibe `{"evidencia": {"Nodo": "Estado"}}` y devuelve las probabilidades de todos los nodos |
+| GET | `/` | Web interface |
+| GET | `/api/red` | The network's nodes, states, relationships and levels |
+| POST | `/api/inferencia` | Receives `{"evidencia": {"Node": "State"}}` and returns the probabilities of every node |
