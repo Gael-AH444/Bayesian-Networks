@@ -89,31 +89,33 @@ modelo.add_cpds(
 print("Modelo valido: ", modelo.check_model())
 
 # Define the inference method
-inferencia = VariableElimination(modelo) # VariableElimination is a method for performing inference in Bayesian Networks.
+# VariableElimination works by eliminating variables from the joint distribution to compute the marginal 
+# distribution of the query variables given the evidence.
+inferencia = VariableElimination(modelo) 
 
-#Inferencia de probabilidades
+# Each query has 2 componets, the first one is the variable name and the second one is the probability 
+# distribution of that variable given the evidence.
 print("---UNA SOLA TABLA RESULTADO---")
 resultado = inferencia.query(
-    variables = ["Robo"],
-    evidence = {
+    variables = ["Robo"],                 # What i want to know
+    evidence = {                          # What i know
         "Juan": "Si",
         "Maria": "Si"
     },
 )
-
 print(resultado)
 
 print("---DOS TABLA RESULTADO---")
 resultado = inferencia.query(
-    variables = ["Robo","Terremoto"],
-    evidence = {
+    variables = ["Robo","Terremoto"], 
+    evidence = {                      
         "Juan": "Si",
         "Maria": "Si"
     },
-    joint = False #Probabilidades individuales de cada evento.
+    joint = False # If joint is set to False, the result will be a dictionary with separate tables for each query variable.
 )
+print(resultado["Robo"], resultado["Terremoto"])
 
-print(resultado["Robo"], resultado["Terremoto"], sep="\n")
 
 print("---CUALQUIER NÚMERO TABLA RESULTADO---")
 resultado = inferencia.query(
@@ -124,5 +126,7 @@ resultado = inferencia.query(
     },
     joint = False
 )
+
+
 for nodo in resultado:
     print(resultado[nodo], sep="\n")

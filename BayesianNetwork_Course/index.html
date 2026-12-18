@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Red Bayesiana - Diplomado en Inteligencia Artificial</title>
+
+<!-- =====================================================================
+     1. ESTILOS (CSS)
+     ===================================================================== -->
+<style>
+  /* ---------- 1.1 Variables de color y tipografía ---------- */
+  :root {
+    --fondo: #f1f4f9;
+    --tarjeta: #ffffff;
+    --texto: #1e293b;
+    --texto-suave: #64748b;
+    --borde: #e2e8f0;
+    --primario: #4f46e5;
+    --primario-oscuro: #3730a3;
+    --inferencia: #2563eb;
+    --inferencia-suave: #dbeafe;
+    --evidencia: #f59e0b;
+    --evidencia-fondo: #fef9c3;
+    --evidencia-borde: #facc15;
+    --maximo: #059669;
+    --error-fondo: #fee2e2;
+    --error-texto: #991b1b;
+    --exito-fondo: #dcfce7;
+    --exito-texto: #166534;
+    --sombra: 0 4px 14px rgba(15, 23, 42, 0.08);
+    --sombra-fuerte: 0 10px 28px rgba(15, 23, 42, 0.14);
+    --radio: 16px;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: var(--fondo);
+    color: var(--texto);
+    line-height: 1.45;
+  }
+
+  /* ---------- 1.2 Encabezado ---------- */
+  .encabezado {
+    background: linear-gradient(135deg, #312e81 0%, #4f46e5 55%, #7c3aed 100%);
+    color: #fff;
+    padding: 34px 24px 70px;
+    text-align: center;
+  }
+  .encabezado h1 { margin: 0; font-size: clamp(1.6rem, 3vw, 2.3rem); letter-spacing: 0.3px; }
+  .encabezado p  { margin: 8px 0 0; font-size: 1.05rem; opacity: 0.88; }
+
+  /* ---------- 1.3 Contenedor principal y tarjetas ---------- */
+  .contenedor {
+    max-width: 1280px;
+    margin: -46px auto 40px;
+    padding: 0 20px;
+    display: grid;
+    gap: 22px;
+  }
+  .tarjeta {
+    background: var(--tarjeta);
+    border-radius: var(--radio);
+    box-shadow: var(--sombra);
+    padding: 22px 24px;
+  }
+  .tarjeta h2 {
+    margin: 0 0 14px;
+    font-size: 1.15rem;
+    color: var(--primario-oscuro);
+  }
+
+  /* ---------- 1.4 Barra de acciones ---------- */
+  .acciones {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+  }
+  .boton {
+    border: none;
+    border-radius: 12px;
+    padding: 12px 22px;
+    font-size: 0.98rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.12s, box-shadow 0.12s, background 0.2s;
+  }
+  .boton:hover:not(:disabled) { transform: translateY(-1px); box-shadow: var(--sombra-fuerte); }
+  .boton:disabled { opacity: 0.6; cursor: wait; }
+  .boton-primario   { background: var(--primario); color: #fff; }
+  .boton-primario:hover:not(:disabled) { background: var(--primario-oscuro); }
+  .boton-secundario { background: #fff; color: var(--primario-oscuro); border: 2px solid #c7d2fe; }
+
+  .mensaje-estado { color: var(--texto-suave); font-size: 0.93rem; margin-left: auto; }
+
+  .alerta {
+    display: none;
+    margin-top: 14px;
+    padding: 12px 16px;
+    border-radius: 12px;
+    font-size: 0.95rem;
+  }
+  .alerta.visible { display: block; }
+  .alerta.error   { background: var(--error-fondo); color: var(--error-texto); }
+  .alerta.exito   { background: var(--exito-fondo); color: var(--exito-texto); }
+
+  /* ---------- 1.5 Leyenda ---------- */
+  .leyenda { display: flex; flex-wrap: wrap; gap: 14px 28px; }
+  .leyenda-item { display: flex; align-items: center; gap: 10px; font-size: 0.92rem; }
+  .muestra { width: 30px; height: 18px; border-radius: 6px; flex-shrink: 0; }
+  .muestra-evidencia  { background: var(--evidencia-fondo); border: 2px solid var(--evidencia-borde); }
+  .muestra-inferencia { background: #fff; border: 2px solid #bfdbfe; }
+  .muestra-barra-inf  { background: linear-gradient(90deg, #60a5fa, var(--inferencia)); }
+  .muestra-barra-evi  { background: linear-gradient(90deg, #fcd34d, var(--evidencia)); }
+  .muestra-maximo     { background: #fff; border: 2px solid var(--maximo); }
+
+  /* ---------- 1.6 Grafo de la red ---------- */
+  .grafo {
+    position: relative;          /* referencia para el SVG de flechas */
+    padding: 10px 0;
+  }
+  .flechas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 0;
+    overflow: visible;
+  }
+  .flechas path {
+    fill: none;
+    stroke: #94a3b8;
+    stroke-width: 2.4;
+  }
+  .flechas path.desde-evidencia { stroke: var(--evidencia); }
+
+  .niveles { position: relative; z-index: 1; display: grid; gap: 70px; }
+  .nivel {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 26px;
+  }
+
+  /* ---------- 1.7 Tarjeta de cada nodo ---------- */
+  .nodo {
+    width: 290px;
+    background: #fff;
+    border: 2px solid #bfdbfe;
+    border-radius: var(--radio);
+    box-shadow: var(--sombra);
+    padding: 16px 16px 14px;
+    transition: background 0.25s, border-color 0.25s, box-shadow 0.25s;
+  }
+  .nodo:hover { box-shadow: var(--sombra-fuerte); }
+  .nodo.evidencia {
+    background: var(--evidencia-fondo);
+    border-color: var(--evidencia-borde);
+  }
+  .nodo-cabecera {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .nodo-cabecera h3 { margin: 0; font-size: 1.12rem; }
+  .insignia {
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 4px 9px;
+    border-radius: 999px;
+    white-space: nowrap;
+    background: var(--inferencia-suave);
+    color: var(--inferencia);
+  }
+  .insignia.evidencia { background: var(--evidencia); color: #fff; }
+  .nodo-pregunta {
+    margin: 8px 0 12px;
+    font-size: 0.84rem;
+    color: var(--texto-suave);
+  }
+
+  /* Estados con barras horizontales */
+  .estado { margin-bottom: 9px; }
+  .estado-fila {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.9rem;
+    margin-bottom: 3px;
+  }
+  .estado-nombre { font-weight: 600; }
+  .estado-valor  { font-variant-numeric: tabular-nums; }
+  .estado.maximo .estado-nombre,
+  .estado.maximo .estado-valor { color: var(--maximo); }
+  .barra {
+    height: 10px;
+    background: #eef2f7;
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .barra-relleno {
+    height: 100%;
+    width: 0;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #60a5fa, var(--inferencia));
+    transition: width 0.6s ease;
+  }
+  .nodo.evidencia .barra-relleno { background: linear-gradient(90deg, #fcd34d, var(--evidencia)); }
+
+  /* Selector de evidencia */
+  .selector {
+    display: grid;
+    gap: 4px;
+    margin-top: 12px;
+    font-size: 0.82rem;
+    color: var(--texto-suave);
+  }
+  .selector select {
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1.5px solid var(--borde);
+    font-size: 0.92rem;
+    background: #fff;
+    color: var(--texto);
+    cursor: pointer;
+  }
+  .selector select:focus { outline: 2px solid #a5b4fc; border-color: transparent; }
+
+  /* ---------- 1.8 Tabla general de resultados ---------- */
+  .tabla-envoltura { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.93rem; }
+  th, td { padding: 10px 14px; text-align: left; border-bottom: 1px solid var(--borde); }
+  th { background: #eef2ff; color: var(--primario-oscuro); font-weight: 700; }
+  th:first-child { border-top-left-radius: 10px; }
+  th:last-child  { border-top-right-radius: 10px; }
+  td.numero { font-variant-numeric: tabular-nums; text-align: right; }
+  th.numero { text-align: right; }
+  tr.fila-evidencia td { background: #fffbeb; }
+  td.celda-nodo { font-weight: 700; vertical-align: top; }
+  .tipo {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 700;
+  }
+  .tipo.inferencia { background: var(--inferencia-suave); color: var(--inferencia); }
+  .tipo.evidencia  { background: var(--evidencia); color: #fff; }
+  .tabla-vacia { text-align: center; color: var(--texto-suave); padding: 24px; }
+
+  .pie { text-align: center; color: var(--texto-suave); font-size: 0.85rem; padding: 0 20px 30px; }
+
+  @media (max-width: 640px) {
+    .niveles { gap: 40px; }
+    .nodo { width: 100%; }
+    .mensaje-estado { margin-left: 0; width: 100%; }
+  }
+</style>
+</head>
+
+<body>
+<!-- =====================================================================
+     2. ESTRUCTURA (HTML)
+     ===================================================================== -->
+
+<!-- 2.1 Encabezado -->
+<header class="encabezado">
+  <h1 id="titulo-red">Red Bayesiana</h1>
+  <p id="subtitulo-red">Diplomado en Inteligencia Artificial</p>
+</header>
+
+<main class="contenedor">
+
+  <!-- 2.2 Acciones y mensajes -->
+  <section class="tarjeta">
+    <div class="acciones">
+      <button id="btn-calcular" class="boton boton-primario" type="button">Calcular probabilidades</button>
+      <button id="btn-limpiar" class="boton boton-secundario" type="button">Limpiar evidencias</button>
+      <span id="mensaje-estado" class="mensaje-estado">Cargando la red bayesiana…</span>
+    </div>
+    <div id="alerta" class="alerta" role="alert"></div>
+  </section>
+
+  <!-- 2.3 Leyenda de colores -->
+  <section class="tarjeta">
+    <h2>Leyenda</h2>
+    <div class="leyenda">
+      <div class="leyenda-item"><span class="muestra muestra-evidencia"></span>Nodo con evidencia conocida (amarillo)</div>
+      <div class="leyenda-item"><span class="muestra muestra-inferencia"></span>Nodo calculado por inferencia</div>
+      <div class="leyenda-item"><span class="muestra muestra-barra-inf"></span>Probabilidad inferida</div>
+      <div class="leyenda-item"><span class="muestra muestra-barra-evi"></span>Estado observado (100 %)</div>
+      <div class="leyenda-item"><span class="muestra muestra-maximo"></span>Estado más probable del nodo (verde)</div>
+    </div>
+  </section>
+
+  <!-- 2.4 Grafo: nodos organizados por niveles + flechas dirigidas -->
+  <section class="tarjeta">
+    <h2>Estructura de la red y probabilidades</h2>
+    <div id="grafo" class="grafo">
+      <svg id="flechas" class="flechas" aria-hidden="true">
+        <defs>
+          <marker id="punta-flecha" viewBox="0 0 10 10" refX="9" refY="5"
+                  markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"></path>
+          </marker>
+          <marker id="punta-flecha-evidencia" viewBox="0 0 10 10" refX="9" refY="5"
+                  markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="#f59e0b"></path>
+          </marker>
+        </defs>
+        <g id="capa-flechas"></g>
+      </svg>
+      <div id="niveles" class="niveles"></div>
+    </div>
+  </section>
+
+  <!-- 2.5 Tabla general de resultados -->
+  <section class="tarjeta">
+    <h2>Tabla general de resultados</h2>
+    <div class="tabla-envoltura">
+      <table id="tabla-resultados">
+        <thead>
+          <tr>
+            <th>Nodo / evento</th>
+            <th>Estado</th>
+            <th class="numero">Probabilidad</th>
+            <th>Tipo de resultado</th>
+          </tr>
+        </thead>
+        <tbody id="cuerpo-tabla">
+          <tr><td colspan="4" class="tabla-vacia">Sin resultados todavía.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<footer class="pie">
+  Inferencia exacta con <strong>pgmpy · VariableElimination</strong> calculada en Python (Flask).
+</footer>
+
+<!-- =====================================================================
+     3. LÓGICA (JavaScript, sin dependencias externas)
+     ===================================================================== -->
+<script>
+"use strict";
+
+/* ---------- 3.1 Estado de la aplicación y referencias al DOM ---------- */
+const SIN_EVIDENCIA = "";            // valor de la opción «Sin evidencia»
+const app = {
+  red: null,                         // estructura recibida de /api/red
+  tarjetas: new Map(),               // nombre del nodo -> elementos de su tarjeta
+  ultimosResultados: null
+};
+
+const dom = {
+  titulo:   document.getElementById("titulo-red"),
+  subtitulo:document.getElementById("subtitulo-red"),
+  calcular: document.getElementById("btn-calcular"),
+  limpiar:  document.getElementById("btn-limpiar"),
+  mensaje:  document.getElementById("mensaje-estado"),
+  alerta:   document.getElementById("alerta"),
+  grafo:    document.getElementById("grafo"),
+  capa:     document.getElementById("capa-flechas"),
+  niveles:  document.getElementById("niveles"),
+  tabla:    document.getElementById("cuerpo-tabla")
+};
+
+/* ---------- 3.2 Utilidades ---------- */
+
+// Formatea un porcentaje (ya calculado en Python) con cuatro decimales.
+function formatoPorcentaje(valor) {
+  return Number(valor).toFixed(4) + " %";
+}
+
+// Crea un elemento HTML con clase y texto (evita usar innerHTML).
+function crear(etiqueta, clase, texto) {
+  const el = document.createElement(etiqueta);
+  if (clase) el.className = clase;
+  if (texto !== undefined) el.textContent = texto;
+  return el;
+}
+
+function mostrarAlerta(texto, tipo) {
+  dom.alerta.textContent = texto;
+  dom.alerta.className = "alerta visible " + (tipo || "error");
+}
+
+function ocultarAlerta() {
+  dom.alerta.className = "alerta";
+  dom.alerta.textContent = "";
+}
+
+function bloquearBotones(bloquear) {
+  dom.calcular.disabled = bloquear;
+  dom.limpiar.disabled = bloquear;
+}
+
+// Petición fetch con manejo de errores comprensibles.
+async function pedirJSON(url, opciones) {
+  let respuesta;
+  try {
+    respuesta = await fetch(url, opciones);
+  } catch (e) {
+    throw new Error("No fue posible conectar con el servidor. Verifica que app.py esté en ejecución.");
+  }
+  let datos = null;
+  try {
+    datos = await respuesta.json();
+  } catch (e) {
+    throw new Error("El servidor respondió con un formato inesperado (código " + respuesta.status + ").");
+  }
+  if (!respuesta.ok) {
+    throw new Error(datos && datos.error ? datos.error : "Error del servidor (código " + respuesta.status + ").");
+  }
+  return datos;
+}
+
+/* ---------- 3.3 Construcción del grafo ---------- */
+
+// Crea la tarjeta de un nodo: nombre, pregunta, estados con barras y selector.
+function crearTarjetaNodo(nodo) {
+  const tarjeta = crear("article", "nodo");
+
+  const cabecera = crear("div", "nodo-cabecera");
+  cabecera.appendChild(crear("h3", "", nodo.nombre));
+  const insignia = crear("span", "insignia", "Inferencia");
+  cabecera.appendChild(insignia);
+  tarjeta.appendChild(cabecera);
+
+  tarjeta.appendChild(crear("p", "nodo-pregunta", nodo.pregunta));
+
+  // Una fila (nombre, porcentaje y barra) por cada estado posible.
+  const filas = new Map();
+  const contenedorEstados = crear("div", "estados");
+  nodo.estados.forEach(function (estado) {
+    const fila = crear("div", "estado");
+    const encabezado = crear("div", "estado-fila");
+    const valor = crear("span", "estado-valor", "—");
+    encabezado.appendChild(crear("span", "estado-nombre", estado));
+    encabezado.appendChild(valor);
+    const barra = crear("div", "barra");
+    const relleno = crear("div", "barra-relleno");
+    barra.appendChild(relleno);
+    fila.appendChild(encabezado);
+    fila.appendChild(barra);
+    contenedorEstados.appendChild(fila);
+    filas.set(estado, { fila: fila, valor: valor, relleno: relleno });
+  });
+  tarjeta.appendChild(contenedorEstados);
+
+  // Selector de evidencia: «Sin evidencia» + todos los estados.
+  const etiqueta = crear("label", "selector");
+  etiqueta.appendChild(crear("span", "", "Evidencia conocida"));
+  const selector = document.createElement("select");
+  const opcionVacia = crear("option", "", "Sin evidencia");
+  opcionVacia.value = SIN_EVIDENCIA;
+  selector.appendChild(opcionVacia);
+  nodo.estados.forEach(function (estado) {
+    const opcion = crear("option", "", estado);
+    opcion.value = estado;
+    selector.appendChild(opcion);
+  });
+  selector.addEventListener("change", alCambiarEvidencia);
+  etiqueta.appendChild(selector);
+  tarjeta.appendChild(etiqueta);
+
+  app.tarjetas.set(nodo.nombre, {
+    tarjeta: tarjeta, insignia: insignia, filas: filas, selector: selector
+  });
+  return tarjeta;
+}
+
+// Organiza los nodos por niveles jerárquicos (calculados en Python).
+function construirGrafo() {
+  dom.niveles.textContent = "";
+  app.tarjetas.clear();
+  const porNombre = new Map(app.red.nodos.map(function (n) { return [n.nombre, n]; }));
+
+  app.red.niveles.forEach(function (nivel) {
+    const fila = crear("div", "nivel");
+    nivel.forEach(function (nombre) {
+      fila.appendChild(crearTarjetaNodo(porNombre.get(nombre)));
+    });
+    dom.niveles.appendChild(fila);
+  });
+}
+
+// Dibuja las flechas dirigidas (padre -> hijo) en el SVG superpuesto.
+function dibujarFlechas() {
+  if (!app.red) return;
+  const NS = "http://www.w3.org/2000/svg";
+  const base = dom.grafo.getBoundingClientRect();
+  dom.capa.textContent = "";
+
+  app.red.aristas.forEach(function (arista) {
+    const origen = app.tarjetas.get(arista[0]);
+    const destino = app.tarjetas.get(arista[1]);
+    if (!origen || !destino) return;
+
+    const a = origen.tarjeta.getBoundingClientRect();
+    const b = destino.tarjeta.getBoundingClientRect();
+    const x1 = a.left + a.width / 2 - base.left;
+    const y1 = a.bottom - base.top;
+    const x2 = b.left + b.width / 2 - base.left;
+    const y2 = b.top - base.top - 3;
+    const curva = Math.max(30, (y2 - y1) / 2);
+
+    const ruta = document.createElementNS(NS, "path");
+    ruta.setAttribute("d",
+      "M " + x1 + " " + y1 +
+      " C " + x1 + " " + (y1 + curva) + ", " + x2 + " " + (y2 - curva) + ", " + x2 + " " + y2);
+
+    const esEvidencia = origen.tarjeta.classList.contains("evidencia");
+    if (esEvidencia) ruta.classList.add("desde-evidencia");
+    ruta.setAttribute("marker-end", esEvidencia ? "url(#punta-flecha-evidencia)" : "url(#punta-flecha)");
+    dom.capa.appendChild(ruta);
+  });
+}
+
+/* ---------- 3.4 Evidencias ---------- */
+
+// Lee los selectores y arma el objeto {nodo: estado} para enviarlo a Flask.
+function leerEvidencias() {
+  const evidencia = {};
+  app.tarjetas.forEach(function (elementos, nombre) {
+    if (elementos.selector.value !== SIN_EVIDENCIA) {
+      evidencia[nombre] = elementos.selector.value;
+    }
+  });
+  return evidencia;
+}
+
+// Resalta en amarillo los nodos seleccionados como evidencia.
+function resaltarEvidencias() {
+  app.tarjetas.forEach(function (elementos) {
+    const conEvidencia = elementos.selector.value !== SIN_EVIDENCIA;
+    elementos.tarjeta.classList.toggle("evidencia", conEvidencia);
+  });
+  dibujarFlechas();
+}
+
+function alCambiarEvidencia() {
+  resaltarEvidencias();
+  const total = Object.keys(leerEvidencias()).length;
+  dom.mensaje.textContent = total === 0
+    ? "Sin evidencias seleccionadas. Presiona «Calcular probabilidades»."
+    : "Evidencias seleccionadas: " + total + ". Presiona «Calcular probabilidades».";
+}
+
+/* ---------- 3.5 Comunicación con Flask (fetch + JSON) ---------- */
+
+async function calcular() {
+  const evidencia = leerEvidencias();
+  ocultarAlerta();
+  bloquearBotones(true);
+  dom.mensaje.textContent = "Calculando con VariableElimination…";
+  try {
+    const datos = await pedirJSON("/api/inferencia", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ evidencia: evidencia })
+    });
+    mostrarResultados(datos.resultados);
+    const total = Object.keys(datos.evidencia).length;
+    dom.mensaje.textContent = total === 0
+      ? "Probabilidades iniciales (sin evidencias)."
+      : "Probabilidades actualizadas con " + total + " evidencia(s).";
+  } catch (error) {
+    mostrarAlerta(error.message, "error");
+    dom.mensaje.textContent = "No se pudieron actualizar las probabilidades.";
+  } finally {
+    bloquearBotones(false);
+  }
+}
+
+function limpiar() {
+  app.tarjetas.forEach(function (elementos) { elementos.selector.value = SIN_EVIDENCIA; });
+  resaltarEvidencias();
+  calcular();
+}
+
+/* ---------- 3.6 Presentación de resultados ---------- */
+
+// Actualiza simultáneamente todas las tarjetas y la tabla general.
+function mostrarResultados(resultados) {
+  app.ultimosResultados = resultados;
+
+  app.tarjetas.forEach(function (elementos, nombre) {
+    const resultado = resultados[nombre];
+    if (!resultado) return;
+    const esEvidencia = resultado.tipo === "evidencia";
+
+    elementos.tarjeta.classList.toggle("evidencia", esEvidencia);
+    elementos.insignia.textContent = esEvidencia ? "Evidencia conocida" : "Inferencia";
+    elementos.insignia.classList.toggle("evidencia", esEvidencia);
+
+    // Estado más probable (para resaltarlo en verde).
+    let maximo = null;
+    resultado.probabilidades.forEach(function (p) {
+      if (maximo === null || p.porcentaje > maximo.porcentaje) maximo = p;
+    });
+
+    resultado.probabilidades.forEach(function (p) {
+      const fila = elementos.filas.get(p.estado);
+      if (!fila) return;
+      fila.valor.textContent = formatoPorcentaje(p.porcentaje);
+      fila.relleno.style.width = Math.min(100, Math.max(0, p.porcentaje)) + "%";
+      fila.fila.classList.toggle("maximo", maximo !== null && p.estado === maximo.estado);
+    });
+  });
+
+  construirTabla(resultados);
+  dibujarFlechas();
+}
+
+// Tabla general: una fila por cada estado de cada nodo (2 o más estados).
+function construirTabla(resultados) {
+  dom.tabla.textContent = "";
+  app.red.nodos.forEach(function (nodo) {
+    const resultado = resultados[nodo.nombre];
+    if (!resultado) return;
+    const esEvidencia = resultado.tipo === "evidencia";
+
+    resultado.probabilidades.forEach(function (p, indice) {
+      const tr = crear("tr", esEvidencia ? "fila-evidencia" : "");
+      if (indice === 0) {
+        const celdaNodo = crear("td", "celda-nodo", nodo.nombre);
+        celdaNodo.rowSpan = resultado.probabilidades.length;
+        tr.appendChild(celdaNodo);
+      }
+      tr.appendChild(crear("td", "", p.estado));
+      tr.appendChild(crear("td", "numero", formatoPorcentaje(p.porcentaje)));
+      const celdaTipo = crear("td");
+      celdaTipo.appendChild(crear("span", "tipo " + (esEvidencia ? "evidencia" : "inferencia"),
+        esEvidencia ? "Evidencia conocida" : "Inferencia"));
+      tr.appendChild(celdaTipo);
+      dom.tabla.appendChild(tr);
+    });
+  });
+}
+
+/* ---------- 3.7 Inicio de la aplicación ---------- */
+
+async function iniciar() {
+  bloquearBotones(true);
+  try {
+    app.red = await pedirJSON("/api/red");
+    dom.titulo.textContent = app.red.nombre;
+    dom.subtitulo.textContent = app.red.subtitulo;
+    document.title = app.red.nombre + " - " + app.red.subtitulo;
+    construirGrafo();
+    dibujarFlechas();
+
+    // Redibuja las flechas cuando cambia el tamaño del grafo.
+    if ("ResizeObserver" in window) {
+      new ResizeObserver(dibujarFlechas).observe(dom.grafo);
+    } else {
+      window.addEventListener("resize", dibujarFlechas);
+    }
+
+    await calcular();   // probabilidades iniciales, sin evidencias
+  } catch (error) {
+    mostrarAlerta(error.message, "error");
+    dom.mensaje.textContent = "No se pudo cargar la red bayesiana.";
+    bloquearBotones(false);
+  }
+}
+
+dom.calcular.addEventListener("click", calcular);
+dom.limpiar.addEventListener("click", limpiar);
+document.addEventListener("DOMContentLoaded", iniciar);
+</script>
+</body>
+</html>
